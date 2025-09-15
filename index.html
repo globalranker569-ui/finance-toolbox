@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Finance Toolbox — Embed for Blogger</title>
+  <style>
+    :root{--card-bg:#fff;--page-bg:#f4f6fb;--accent:#2563eb}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;background:var(--page-bg);color:#0b1220}
+    .wrap{max-width:920px;margin:18px auto;padding:18px}
+    .card{background:var(--card-bg);padding:14px;border-radius:12px;box-shadow:0 8px 24px rgba(12,20,40,0.06);margin-bottom:14px}
+    h1{font-size:20px;margin:0 0 6px}
+    h2{font-size:16px;margin:0 0 8px}
+    label{display:block;font-weight:600;margin-top:8px}
+    input,select,button{font-size:14px;padding:8px;border-radius:8px;border:1px solid #e3e8ef;width:100%;box-sizing:border-box}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    .small{font-size:13px;color:#475569}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    .result{background:#f1f9ff;padding:10px;border-radius:8px;margin-top:10px}
+    .btn{background:var(--accent);color:#fff;border:none;cursor:pointer}
+    .muted{color:#6b7280}
+    .inline{display:inline-block}
+    @media(max-width:640px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Finance Toolbox — Embed for Blogspot</h1>
+      <p class="small">Includes: EMI Calculator, Salary Breakup (CTC → Take-home), & SIP/FD estimator. Lightweight, client-only — paste into a Blogger HTML gadget or host and iframe.</p>
+    </div>
+
+    <!-- EMI Calculator -->
+    <div class="card" id="emiCard">
+      <h2>EMI Calculator</h2>
+      <div class="row">
+        <div>
+          <label>Loan amount (₹)</label>
+          <input id="loanAmount" type="number" value="500000" />
+        </div>
+        <div>
+          <label>Annual interest rate (%)</label>
+          <input id="annualRate" type="number" step="0.01" value="8.5" />
+        </div>
+        <div>
+          <label>Tenure (years)</label>
+          <input id="tenureYears" type="number" value="5" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="calcEmi">Calculate EMI</button>
+        <button id="saveEmi">Save Result</button>
+      </div>
+      <div id="emiResult" class="result" aria-live="polite"></div>
+    </div>
+
+    <!-- Salary Breakup -->
+    <div class="card" id="salaryCard">
+      <h2>Salary Breakup (CTC → Estimated Take-home)</h2>
+      <label>Annual CTC (₹)</label>
+      <input id="ctc" type="number" value="600000" />
+      <div class="row">
+        <div>
+          <label>Monthly HRA (%) of basic</label>
+          <input id="hraPct" type="number" value="40" />
+        </div>
+        <div>
+          <label>Provident Fund (%) of basic</label>
+          <input id="pfPct" type="number" value="12" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="calcSalary">Estimate Take-home</button>
+        <button id="saveSalary">Save Result</button>
+      </div>
+      <div id="salaryResult" class="result"></div>
+      <p class="small">This is a simplified estimator — adjust components to match your company's structure. Taxes are approximate.</p>
+    </div>
+
+    <!-- SIP / FD Estimator -->
+    <div class="card" id="sipCard">
+      <h2>SIP & FD Estimator</h2>
+      <div class="row">
+        <div>
+          <label>Monthly investment (₹) — SIP</label>
+          <input id="sipAmt" type="number" value="5000" />
+        </div>
+        <div>
+          <label>Expected annual return (%)</label>
+          <input id="sipRate" type="number" step="0.01" value="12" />
+        </div>
+        <div>
+          <label>Tenure (years)</label>
+          <input id="sipYears" type="number" value="10" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="calcSip">Estimate SIP Maturity</button>
+        <button id="saveSip">Save Result</button>
+      </div>
+      <div id="sipResult" class="result"></div>
+    </div>
+
+    <div class="card">
+      <h2>Saved Results & Export</h2>
+      <p class="small">Results you save are stored locally in this browser. Export them as CSV and collect emails by asking users to subscribe on your post page.</p>
+      <div class="actions">
+        <button id="viewSaved">View Saved</button>
+        <button id="exportCsv">Export CSV</button>
+        <button id="clearSaved">Clear Saved</button>
+      </div>
+      <div id="savedList" class="result"></div>
+    </div>
+
+    <div class="card small muted">
+      <strong>How to embed:</strong> In Blogger, go to Layout → Add a Gadget → HTML/JavaScript → paste the entire file's content. If Blogger strips scripts from posts, host the file on GitHub Pages/Netlify and embed with an &lt;iframe&gt;.
+    </div>
+  </div>
+
+<script>
+(function(){
+  // Utilities
+  const $ = id => document.getElementById(id);
+  function fmt(n){ return Number(n).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+
+  // Storage helpers
+  const STORE_KEY = 'finance_toolbox_saved_v1';
+  function loadSaved(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)||'[]'); }catch(e){return[]} }
+  function saveItem(item){ const arr = loadSaved(); arr.push(item); localStorage.setItem(STORE_KEY, JSON.stringify(arr)); renderSaved(); }
+  function clearSaved(){ localStorage.removeItem(STORE_KEY); renderSaved(); }
+  function renderSaved(){ const list = loadSaved(); const el = $('savedList'); if(!list.length){ el.innerHTML = '<div class="small muted">No saved results yet.</div>'; return } let html='<ul class="small">'; list.slice().reverse().forEach((s,i)=>{ html+=`<li><strong>${s.type}</strong> — ${s.summary} <span class="muted">(${new Date(s.date).toLocaleString()})</span></li>` }); html+='</ul>'; el.innerHTML = html; }
+
+  // EMI calc
+  function calcEMI(P, rAnnual, years){ const n = years*12; const r = (rAnnual/100)/12; if(r===0) return {emi: P/n, total: P, interest:0}; const emi = P * r * Math.pow(1+r,n) / (Math.pow(1+r,n)-1); const total = emi*n; return {emi:emi, total:total, interest: total-P}; }
+  $('calcEmi').addEventListener('click', ()=>{
+    const P = Number($('loanAmount').value)||0; const r = Number($('annualRate').value)||0; const y = Number($('tenureYears').value)||0;
+    if(P<=0||y<=0){ $('emiResult').innerText='Enter valid loan amount and tenure.'; return }
+    const out = calcEMI(P,r,y);
+    $('emiResult').innerHTML = `EMI: ₹ <strong>${fmt(out.emi)}</strong> /month<br>Total payment: ₹ ${fmt(out.total)}<br>Total interest: ₹ ${fmt(out.interest)}`;
+    saveItem({type:'EMI',date:new Date().toISOString(),summary:`EMI ₹${Math.round(out.emi)}/mo for ₹${P} @ ${r}% for ${y}y`,data:{P,r,y,emi:out.emi,total:out.total}});
+  });
+  $('saveEmi').addEventListener('click', ()=>{ $('calcEmi').click(); });
+
+  // Salary estimator (simple)
+  function estimateSalary(ctc, hraPct, pfPct){ // very simplified split
+    const monthlyCTC = ctc/12;
+    const basic = monthlyCTC * 0.4; // default basic 40% of CTC
+    const hra = basic * (hraPct/100);
+    const pf = basic * (pfPct/100);
+    const gross = basic + hra + (monthlyCTC - (basic+hra));
+    // simplified tax: 10% on taxable portion over threshold (this is illustrative only)
+    const taxableAnnual = (gross*12) - (pf*12) - 250000; // assume standard deduction 2.5L
+    const taxAnnual = taxableAnnual>0 ? taxableAnnual * 0.1 : 0;
+    const takeHome = (gross - (pf + (taxAnnual/12)));
+    return {monthlyCTC,gross,basic,hra,pf,taxAnnual,takeHome};
+  }
+  $('calcSalary').addEventListener('click', ()=>{
+    const ctc = Number($('ctc').value)||0; const hraPct = Number($('hraPct').value)||0; const pfPct = Number($('pfPct').value)||0;
+    if(ctc<=0){ $('salaryResult').innerText='Enter a valid CTC.'; return }
+    const out = estimateSalary(ctc,hraPct,pfPct);
+    $('salaryResult').innerHTML = `Estimated take-home: ₹ <strong>${fmt(out.takeHome)}</strong> /month<br>Basic: ₹ ${fmt(out.basic)} | HRA: ₹ ${fmt(out.hra)} | PF: ₹ ${fmt(out.pf)}<br>Approx annual tax: ₹ ${fmt(out.taxAnnual)}`;
+    saveItem({type:'Salary',date:new Date().toISOString(),summary:`Take-home ₹${Math.round(out.takeHome)}/mo from CTC ₹${ctc}`,data:out});
+  });
+  $('saveSalary').addEventListener('click', ()=>{ $('calcSalary').click(); });
+
+  // SIP calc (future value of series)
+  function sipMaturity(monthly, annualRate, years){ const r = annualRate/100/12; const n = years*12; if(r===0) return {maturity: monthly*n, invested:monthly*n, gain:0}; const maturity = monthly * ( (Math.pow(1+r,n)-1)/r ) * (1+r); const invested = monthly*n; return {maturity:maturity, invested:invested, gain:maturity-invested}; }
+  $('calcSip').addEventListener('click', ()=>{
+    const m = Number($('sipAmt').value)||0; const r = Number($('sipRate').value)||0; const y = Number($('sipYears').value)||0;
+    if(m<=0||y<=0){ $('sipResult').innerText='Enter valid monthly amount and tenure.'; return }
+    const out = sipMaturity(m,r,y);
+    $('sipResult').innerHTML = `Estimated maturity: ₹ <strong>${fmt(out.maturity)}</strong><br>Invested: ₹ ${fmt(out.invested)} | Estimated gain: ₹ ${fmt(out.gain)}`;
+    saveItem({type:'SIP',date:new Date().toISOString(),summary:`SIP ₹${m}/mo → ₹${Math.round(out.maturity)}`,data:out});
+  });
+  $('saveSip').addEventListener('click', ()=>{ $('calcSip').click(); });
+
+  // Saved / export
+  $('viewSaved').addEventListener('click', renderSaved);
+  $('clearSaved').addEventListener('click', ()=>{ if(confirm('Clear all saved results in this browser?')) clearSaved(); });
+  $('exportCsv').addEventListener('click', ()=>{
+    const arr = loadSaved(); if(!arr.length){ alert('No saved results to export.'); return }
+    let csv = 'type,date,summary,raw\n';
+    arr.forEach(it=>{ csv += `${it.type},"${it.date}","${it.summary}","${JSON.stringify(it.data).replace(/"/g,'""')}"\n`; });
+    const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='finance_toolbox_export.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
+
+  // init
+  renderSaved();
+})();
+</script>
+</body>
+</html>
